@@ -1,0 +1,26 @@
+# Build outputs
+build/
+firmware/mcu1_esp32/build/
+firmware/mcu1_esp32/sdkconfig
+firmware/mcu1_esp32/sdkconfig.old
+
+# Compiled artifacts
+*.o
+*.d
+*.a
+*.elf
+*.bin
+*.hex
+*.map
+*.lst
+*.su
+*.gcno
+*.gcda
+*.gcov
+
+# IDE & OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

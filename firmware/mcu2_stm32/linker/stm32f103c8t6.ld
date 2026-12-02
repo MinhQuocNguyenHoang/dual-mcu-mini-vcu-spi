@@ -1,0 +1,1 @@
+/* TODO: Define STM32F103C8T6 linker script (FLASH 0x08000000 64K, RAM 0x20000000 20K, MSP stack 2048B) */

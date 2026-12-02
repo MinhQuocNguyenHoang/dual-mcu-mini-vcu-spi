@@ -1,14 +1,14 @@
-#ifndef SHARED_INCLUDE_RING_BUFFER_H
-#define SHARED_INCLUDE_RING_BUFFER_H
+#ifndef RING_BUFFER_H
+#define RING_BUFFER_H
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/* TODO: Design public API (refer to docs/03-lld.md) */
+/* TODO: Design public API */
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* SHARED_INCLUDE_RING_BUFFER_H */
+#endif /* RING_BUFFER_H */
