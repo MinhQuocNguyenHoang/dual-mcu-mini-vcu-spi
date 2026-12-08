@@ -1,5 +1,5 @@
-#ifndef HAL_ADC_H
-#define HAL_ADC_H
+#ifndef HAL_OLED_H
+#define HAL_OLED_H
 
 #ifdef __cplusplus
 extern "C" {
@@ -11,4 +11,4 @@ extern "C" {
 }
 #endif
 
-#endif /* HAL_ADC_H */
+#endif /* HAL_OLED_H */

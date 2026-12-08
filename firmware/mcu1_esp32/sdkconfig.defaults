@@ -1,4 +1,4 @@
-# ESP-IDF v5.x defaults for Smart BLE-to-SPI Actuator Test Bench (MCU1)
+# ESP-IDF v5.x defaults for Dual-MCU Mini-VCU (V1.1 — MCU1 ESP32)
 CONFIG_BT_ENABLED=y
 CONFIG_BT_BLUEDROID_ENABLED=n
 CONFIG_BT_NIMBLE_ENABLED=y

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(mcu2_stm32_act_bench C ASM)
+project(mcu2_stm32 C ASM)
 
 set(MCU_FLAGS
     -mcpu=cortex-m3
@@ -13,8 +13,7 @@ add_executable(${PROJECT_NAME}.elf
     src/main.c
     src/bsp_rcc_systick.c
     src/bsp_spi_slave.c
-    src/bsp_actuator_adc.c
-    src/bsp_iwdg.c
+    src/bsp_motor_oled.c
     ../../shared/src/ring_buffer.c
     ../../shared/src/spi_proto.c
     ../../shared/src/slave_handler.c

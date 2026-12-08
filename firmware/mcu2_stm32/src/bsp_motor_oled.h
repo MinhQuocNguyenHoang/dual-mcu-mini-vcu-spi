@@ -1,5 +1,5 @@
-#ifndef HAL_LED_H
-#define HAL_LED_H
+#ifndef BSP_MOTOR_OLED_H
+#define BSP_MOTOR_OLED_H
 
 #ifdef __cplusplus
 extern "C" {
@@ -11,4 +11,4 @@ extern "C" {
 }
 #endif
 
-#endif /* HAL_LED_H */
+#endif /* BSP_MOTOR_OLED_H */
