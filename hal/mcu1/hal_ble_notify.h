@@ -5,7 +5,8 @@
 extern "C" {
 #endif
 
-/* TODO: Design public API */
+/* Gui chuoi trang thai ngan gon ve dien thoai qua BLE Status Characteristic (tuy chon) */
+void hal_ble_notify_status(const char *text);
 
 #ifdef __cplusplus
 }

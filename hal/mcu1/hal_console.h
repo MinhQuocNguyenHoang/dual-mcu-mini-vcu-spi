@@ -5,7 +5,8 @@
 extern "C" {
 #endif
 
-/* TODO: Design public API */
+/* In 1 dong log co cau truc ra PC Serial Console (USB-UART0, 115200 bps) */
+void hal_console_log(const char *line);
 
 #ifdef __cplusplus
 }

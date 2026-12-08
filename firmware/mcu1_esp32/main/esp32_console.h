@@ -5,7 +5,8 @@
 extern "C" {
 #endif
 
-/* TODO: Design public API */
+/* Khoi tao cong PC Serial Console (USB-UART0, 115200 bps, tat buffer stdout) */
+void esp32_console_init(void);
 
 #ifdef __cplusplus
 }
