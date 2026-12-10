@@ -1,0 +1,17 @@
+#ifndef BSP_UART_LOG_H
+#define BSP_UART_LOG_H
+
+#include "hal_uart_log.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Khoi tao USART1 TX tren PA9 (115200 bps, 8N1) cho PC Console 2 */
+void bsp_uart_log_init(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* BSP_UART_LOG_H */

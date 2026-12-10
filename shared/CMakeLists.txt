@@ -6,7 +6,7 @@ add_library(shared_core STATIC
     src/ble_cmd_parser.c
     src/master_session.c
     src/slave_handler.c
-    src/vcu_ctrl.c
+    src/env_ctrl.c
 )
 
 target_include_directories(shared_core PUBLIC

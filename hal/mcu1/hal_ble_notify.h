@@ -2,11 +2,12 @@
 #define HAL_BLE_NOTIFY_H
 
 #ifdef __cplusplus
-extern "C" {
+extern "C"
+{
 #endif
 
-/* Gui chuoi trang thai ngan gon ve dien thoai qua BLE Status Characteristic (tuy chon) */
-void hal_ble_notify_status(const char *text);
+    /* Send short status string back to phone via BLE Status characteristic */
+    void hal_ble_notify_status(const char *text);
 
 #ifdef __cplusplus
 }

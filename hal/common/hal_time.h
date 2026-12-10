@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-/* Tra ve moc thoi gian he thong don vi millisecond (tang don dieu 32-bit) */
+/* Returns monotonic system uptime in milliseconds */
 uint32_t hal_time_get_ms(void);
 
 #ifdef __cplusplus

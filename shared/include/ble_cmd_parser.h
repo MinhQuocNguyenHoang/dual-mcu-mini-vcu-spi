@@ -11,12 +11,17 @@
 extern "C" {
 #endif
 
-/* Do dai toi da cua chuoi lenh nhan tu BLE */
-#define BLE_CMD_MAX_LEN    (32U)
-/* Buoc tang/giam toc do cho lenh SPD + va SPD - */
-#define BLE_CMD_STEP_DELTA (10)
+/* Command limits and defaults */
+#define BLE_CMD_MAX_LEN         (32U)
+#define BLE_THRESH_MIN_C        (10U)
+#define BLE_THRESH_MAX_C        (80U)
+#define BLE_THRESH_STEP_DELTA   (2)
+#define BLE_RATE_MIN_MS         (500U)
+#define BLE_RATE_MAX_MS         (10000U)
+#define BLE_BURST_DEFAULT_CNT   (20U)
+#define BLE_BURST_MIN_CNT       (1U)
+#define BLE_BURST_MAX_CNT       (50U)
 
-/* Ma ket qua phan tich chuoi lenh BLE */
 typedef enum {
     BLE_PARSE_OK = 0,
     BLE_PARSE_ERR_EMPTY,
@@ -26,11 +31,23 @@ typedef enum {
     BLE_PARSE_ERR_INVALID_ARG
 } ble_parse_status_t;
 
-/* Cau truc lenh da phan tich xong de dua vao master_session */
+/* Local fault-injection test modes triggered via "TEST ..." over BLE */
+typedef enum {
+    BLE_TEST_NONE = 0,
+    BLE_TEST_CRC,
+    BLE_TEST_IDEMP,
+    BLE_TEST_NOISE,
+    BLE_TEST_VER,
+    BLE_TEST_CMD,
+    BLE_TEST_BURST
+} ble_test_kind_t;
+
 typedef struct {
-    spi_cmd_t cmd;
-    uint8_t   payload_len;
-    uint8_t   payload[4]; /* V1.1 toi da 1 byte: target_pct hoac (uint8_t)(int8_t)delta */
+    spi_cmd_t       cmd;
+    uint8_t         payload_len;
+    uint8_t         payload[4];
+    ble_test_kind_t test_kind;
+    uint8_t         test_param; /* Packet count when test_kind == BLE_TEST_BURST */
 } ble_parsed_cmd_t;
 
 ble_parse_status_t ble_cmd_parse(const uint8_t *data, size_t len, ble_parsed_cmd_t *out_cmd);
