@@ -1,9 +1,9 @@
-# Dual-MCU Smart Environmental Node — BLE-to-SPI Sensor Telemetry & Alert System (V2.0)
+# Dual-MCU Smart Shared Laundry Manager — BLE-to-SPI System (V3.0)
 
-Dự án đồ án môn *Giao tiếp và thu thập dữ liệu máy tính* (**thời lượng 2 tuần**, mục tiêu **9–10/10 + Bonus**) — Kiến trúc Dual-MCU (**ESP32-WROOM-32** + **STM32F103C8T6 Bare-metal**) giao tiếp qua **Custom Interrupt-Driven SPI Protocol + Circular Buffer**, nhận lệnh không dây qua **BLE (Simplicity Connect)** để đọc cảm biến nhiệt độ/độ ẩm **AHT20**, đổi chu kỳ lấy mẫu, cài ngưỡng cảnh báo, điều khiển LED và hiển thị lên **OLED SSD1306** (dùng **chung 1 bus I2C `PB6/PB7`**), kèm **6 lệnh Fault Injection** chứng minh trực tiếp trên **2 cửa sổ Console của cả 2 MCU**.
+Dự án đồ án môn *Giao tiếp và thu thập dữ liệu máy tính* (**thời lượng 2 tuần**, mục tiêu **9–10/10 + Bonus**) — Hệ thống **quản lý 3 máy giặt dùng chung tại KTX/chung cư** theo kiến trúc Dual-MCU (**ESP32-WROOM-32** + **STM32F103C8T6 Bare-metal**) giao tiếp qua **Custom Interrupt-Driven SPI Protocol + Circular Buffer**. Người dùng dùng điện thoại (**Simplicity Connect**) kết nối BLE (`LAUNDRY_BLE`) để xem trạng thái, đặt trước (`BOOK`), hủy đặt (`CANCEL`), bắt đầu/gia hạn (`START`/`EXT`) hoặc xác nhận lấy đồ (`RESET`) cho 3 máy giặt được mô phỏng bằng **3 LED RGB + 3 nút nhấn vật lý + Timer** (và tùy chọn **OLED SSD1306**), kèm **6 lệnh Fault Injection** chứng minh trực tiếp trên **2 cửa sổ Console của cả 2 MCU**.
 
 ## Tài liệu chính
-- [SPEC.md](SPEC.md) — Đặc tả chuẩn V2.0 (Single Source of Truth: sơ đồ Mermaid, sơ đồ chân, BOM linh kiện, bảng lệnh BLE/SPI, 6 lệnh `TEST`)
+- [SPEC.md](SPEC.md) — Đặc tả chuẩn V3.0 (sơ đồ Mermaid kiến trúc + FSM 3 máy giặt, sơ đồ chân Blue Pill, BOM linh kiện, bảng lệnh BLE/SPI, 6 lệnh `TEST`)
 - [docs/dev1-esp32-work-guide.md](docs/dev1-esp32-work-guide.md) — Chi tiết công việc, kết quả & flowchart của **Dev 1 (MCU1 — ESP32)**
 - [docs/dev2-stm32-work-guide.md](docs/dev2-stm32-work-guide.md) — Chi tiết công việc, kết quả & flowchart của **Dev 2 (MCU2 — STM32 Bare-metal)**
 - [docs/dev3-qa-test-work-guide.md](docs/dev3-qa-test-work-guide.md) — Chi tiết công việc, kết quả & flowchart của **Dev 3 (QA / Test Engineer)**
@@ -11,13 +11,16 @@ Dự án đồ án môn *Giao tiếp và thu thập dữ liệu máy tính* (**t
 
 ## Phân chia quyền sở hữu (Nhóm 3 người)
 - **Dev 1 (MCU1 — ESP32):** `shared/*/spi_proto.*`, `shared/*/ble_cmd_parser.*`, `shared/*/master_session.*`, `hal/common/hal_time.h`, `hal/mcu1/*`, `firmware/mcu1_esp32/`
-- **Dev 2 (MCU2 — STM32 Bare-metal):** `shared/*/ring_buffer.*`, `shared/*/slave_handler.*`, `shared/*/env_ctrl.*`, `hal/mcu2/*`, `firmware/mcu2_stm32/`
-- **Dev 3 (QA / Test Engineer):** `tests/host/test_core.c`, `tests/hil/hil_test_runner.py`, kịch bản test BLE/SPI Fault-Injection & báo cáo kiểm thử
+- **Dev 2 (MCU2 — STM32 Bare-metal):** `shared/*/ring_buffer.*`, `shared/*/slave_handler.*`, `shared/*/laundry_ctrl.*`, `hal/mcu2/*`, `firmware/mcu2_stm32/`
+- **Dev 3 (QA / Test Engineer):** `tests/host/test_core.c`, `tests/hil/hil_test_runner.py`, kịch bản test BLE/Button/SPI Fault-Injection & báo cáo kiểm thử
 
 ## Sơ đồ chân nhanh (Toàn bộ 3.3V, chung GND)
 - **SPI (Mode 0, 250 kHz):** ESP32 `18/23/19/5/27` ↔ STM32 `PA5(SCK) / PA7(MOSI) / PA6(MISO) / PA4(CS) / PB0(SLAVE_RDY)`
-- **Shared I2C (STM32):** `PB6 (SCL)` & `PB7 (SDA)` nối song song **AHT20 (`0x38`)** + **OLED SSD1306 (`0x3C`)**
-- **Alert LED (STM32):** Onboard `PC13` (+ tùy chọn LED/Buzzer ngoài `PB1`)
+- **3 Máy giặt trên STM32 (3 LED RGB + 3 Button Pull-Up về GND):**
+  - Máy 1: `PA0(R1)`, `PA1(G1)`, `PA2(B1)`, `PA3(BTN1)`
+  - Máy 2: `PB12(R2)`, `PB13(G2)`, `PB14(B2)`, `PB15(BTN2)`
+  - Máy 3: `PB1(R3)`, `PB10(G3)`, `PB11(B3)`, `PB8(BTN3)`
+- **Optional OLED SSD1306 (STM32):** `PB6 (SCL)`, `PB7 (SDA)` (`0x3C`)
 - **Dual Console (115200 bps):** ESP32 qua USB-UART0 | STM32 qua `PA9 (USART1_TX)` → USB-TTL
 
 ## Lệnh Build & Test nhanh
@@ -27,7 +30,7 @@ gcc -std=c99 -Wall -Wextra -Werror \
     -Ishared/include -Ihal/common -Ihal/mcu1 -Ihal/mcu2 \
     tests/host/test_core.c \
     shared/src/ring_buffer.c shared/src/spi_proto.c shared/src/ble_cmd_parser.c \
-    shared/src/slave_handler.c shared/src/env_ctrl.c \
+    shared/src/slave_handler.c shared/src/laundry_ctrl.c \
     -o build/test_core && ./build/test_core
 
 # 2. MCU1 (ESP32 — ESP-IDF v5.x)

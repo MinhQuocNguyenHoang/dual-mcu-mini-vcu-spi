@@ -13,14 +13,14 @@ add_executable(${PROJECT_NAME}.elf
     src/main.c
     src/bsp_rcc_systick.c
     src/bsp_spi_slave.c
+    src/bsp_laundry_io.c
     src/bsp_i2c_bus.c
-    src/bsp_aht20.c
-    src/bsp_oled_led.c
+    src/bsp_oled.c
     src/bsp_uart_log.c
     ../../shared/src/ring_buffer.c
     ../../shared/src/spi_proto.c
     ../../shared/src/slave_handler.c
-    ../../shared/src/env_ctrl.c
+    ../../shared/src/laundry_ctrl.c
 )
 
 target_include_directories(${PROJECT_NAME}.elf PRIVATE

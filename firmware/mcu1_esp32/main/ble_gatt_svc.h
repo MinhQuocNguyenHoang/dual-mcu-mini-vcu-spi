@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-#define BLE_DEVICE_NAME "MINI_ENV_BLE"
+#define BLE_DEVICE_NAME "LAUNDRY_BLE"
 
 /* Callback invoked when phone writes a UTF-8 command to Command characteristic */
 typedef void (*ble_cmd_rx_cb_t)(const uint8_t *data, size_t len);

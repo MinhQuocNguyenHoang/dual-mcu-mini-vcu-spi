@@ -11,13 +11,13 @@
 extern "C" {
 #endif
 
-/* Command limits and defaults */
+/* Laundry command bounds (3 washers) */
 #define BLE_CMD_MAX_LEN         (32U)
-#define BLE_THRESH_MIN_C        (10U)
-#define BLE_THRESH_MAX_C        (80U)
-#define BLE_THRESH_STEP_DELTA   (2)
-#define BLE_RATE_MIN_MS         (500U)
-#define BLE_RATE_MAX_MS         (10000U)
+#define BLE_MACHINE_ID_MIN      (1U)
+#define BLE_MACHINE_ID_MAX      (3U)
+#define BLE_WASH_DUR_MIN_SEC    (5U)
+#define BLE_WASH_DUR_MAX_SEC    (240U)
+#define BLE_EXTEND_STEP_SEC     (10U)
 #define BLE_BURST_DEFAULT_CNT   (20U)
 #define BLE_BURST_MIN_CNT       (1U)
 #define BLE_BURST_MAX_CNT       (50U)

@@ -1,13 +1,13 @@
-# Spec: Dual-MCU Smart Environmental Node — BLE-to-SPI Sensor Telemetry & Alert System (V2.0)
+# Spec: Dual-MCU Smart Shared Laundry Manager — BLE-to-SPI System (V3.0)
 
 ## 1. Objective
-Thiết kế và xây dựng hệ thống **Dual-MCU giám sát nhiệt độ/độ ẩm (AHT20), hiển thị OLED SSD1306 và điều khiển cảnh báo qua BLE → SPI** cho đồ án môn *Giao tiếp và thu thập dữ liệu máy tính* (**thời lượng 2 tuần**, mục tiêu điểm **9–10/10 + Bonus**):
+Thiết kế và xây dựng hệ thống **Dual-MCU quản lý 3 máy giặt dùng chung tại ký túc xá / chung cư** qua **BLE → Custom SPI Protocol** cho đồ án môn *Giao tiếp và thu thập dữ liệu máy tính* (**thời lượng 2 tuần**, mục tiêu điểm **9–10/10 + Bonus**):
 
-- **Bối cảnh ứng dụng thực tiễn (Bonus):** Người dùng dùng điện thoại (app **Simplicity Connect**) kết nối BLE với **MCU1 (ESP32)** để đọc dữ liệu cảm biến nhiệt độ/độ ẩm theo thời gian thực, thay đổi chu kỳ lấy mẫu (`RATE`), cài đặt ngưỡng cảnh báo nhiệt độ (`TH`), điều khiển chế độ đèn cảnh báo (`LED`), và chạy trực tiếp bộ lệnh kiểm thử giao thức (`TEST ...`). **MCU1** đóng gói lệnh theo giao thức nhị phân SPI tự thiết kế gửi sang **MCU2 (STM32F103C8T6 Bare-metal)**. **MCU2** đọc cảm biến **AHT20**, cập nhật màn hình **OLED SSD1306** (dùng **chung 1 bus I2C `PB6/PB7`**), điều khiển LED cảnh báo và trả gói `ACK/NACK` ngược về **MCU1**. Cả 2 MCU đều xuất log chi tiết ra PC Serial Console để đối chiếu trực tiếp khi demo.
+- **Bối cảnh ứng dụng thực tiễn (Bonus):** Thay vì phải xuống tận phòng giặt để kiểm tra máy trống, sinh viên/cư dân mở điện thoại (**Simplicity Connect**) kết nối BLE với **MCU1 (ESP32)** để xem trạng thái + thời gian còn lại của **3 máy giặt**, đặt trước máy đang trống (`BOOK`), hủy đặt (`CANCEL`), bắt đầu/gia hạn chu trình (`START`/`EXT`) hoặc xác nhận lấy đồ (`RESET`). **MCU1** đóng gói lệnh qua giao thức nhị phân SPI tự thiết kế gửi sang **MCU2 (STM32F103C8T6 Bare-metal)**. **MCU2** chạy máy trạng thái độc lập cho cả 3 máy giặt (`IDLE → BOOKED → WASHING → DONE`), điều khiển **3 LED RGB** hiển thị trạng thái theo màu, đọc **3 nút nhấn vật lý (có chống dội)** mô phỏng thao tác người dùng tại máy giặt, đếm ngược thời gian giặt/giữ chỗ bằng timer `SysTick` (và tùy chọn hiển thị đồng hồ đếm ngược lên **OLED SSD1306**). Cả 2 MCU đều xuất log chi tiết ra PC Serial Console để đối chiếu trực tiếp khi demo.
 - **Đáp ứng trọn vẹn thang điểm giảng viên:**
-  - *Phần không dây (BLE):* ESP32 chạy BLE Advertiser (`MINI_ENV_BLE`), smartphone dùng **Simplicity Connect** làm Scanner gửi lệnh điều khiển, nhận kết quả và in ra PC Console.
+  - *Phần không dây (BLE):* ESP32 chạy BLE Advertiser (`LAUNDRY_BLE`), smartphone dùng **Simplicity Connect** làm Scanner gửi lệnh, nhận phản hồi và in kết quả ra PC Console.
   - *Mức 7–8đ (Bắt buộc):* Truyền thông có dây **SPI** giữa 2 MCU sử dụng **Interrupt** và **Circular Buffer** tự cài đặt.
-  - *Mức 9–10đ (Nâng cao):* **Custom Binary SPI Transaction Protocol** (tham khảo tư duy framing & kiểm tra lỗi từ *UART: A Hardware Communication Protocol* — Analog Devices, Analog Dialogue Vol. 54, No. 4): `SOF`, `VER_TYPE`, `SEQ`, `CMD`, `LEN`, `PAYLOAD`, `CRC-16/CCITT-FALSE`, `ACK/NACK`, `Timeout/Retry`, Idempotency theo `SEQ`, phân biệt pha Write/Read theo `MOSI[0]`, kèm **bộ lệnh Fault Injection (`TEST CRC`, `TEST IDEMP`, `TEST NOISE`, `TEST VER`, `TEST CMD`, `TEST BURST`)** để chứng minh trực tiếp trên log 2 MCU.
+  - *Mức 9–10đ (Nâng cao):* **Custom Binary SPI Transaction Protocol** (tham khảo tư duy framing & kiểm tra lỗi từ *UART: A Hardware Communication Protocol* — Analog Devices, Analog Dialogue Vol. 54, No. 4): `SOF`, `VER_TYPE`, `SEQ`, `CMD`, `LEN`, `PAYLOAD`, `CRC-16/CCITT-FALSE`, `ACK/NACK`, `Timeout/Retry`, Idempotency theo `SEQ` (retry lệnh `BOOK` không bị báo nhầm `ERR_BUSY`), phân biệt pha Write/Read theo `MOSI[0]`, kèm **6 lệnh Fault Injection (`TEST CRC`, `TEST IDEMP`, `TEST NOISE`, `TEST VER`, `TEST CMD`, `TEST BURST`)**.
 
 ---
 
@@ -22,7 +22,7 @@ flowchart LR
     PC2["PC Console 2\n(STM32 PA9 -> USB-TTL, 115200)"]
 
     subgraph MCU1["MCU1: ESP32-WROOM-32 (ESP-IDF v5.x)"]
-        BLE["NimBLE Advertiser\nMINI_ENV_BLE"]
+        BLE["NimBLE Advertiser\nLAUNDRY_BLE"]
         CORE1["ble_cmd_parser + master_session\n+ spi_proto (CRC-16, Retry, TEST)"]
         SPIM["VSPI Master (250 kHz, Mode 0)\nqueue_trans + TX/RX RingBuffer"]
         BLE --> CORE1 --> SPIM
@@ -30,49 +30,51 @@ flowchart LR
 
     subgraph MCU2["MCU2: STM32F103C8T6 (100% Bare-metal)"]
         SPIS["SPI1 Slave ISR + EXTI4 (CS)\nTX/RX RingBuffer + PB0 SLAVE_RDY"]
-        CORE2["slave_handler (Idempotency)\n+ spi_proto + env_ctrl"]
-        I2CBUS["Shared Soft-I2C Bus\nPB6 (SCL) / PB7 (SDA)"]
-        SPIS --> CORE2 --> I2CBUS
+        CORE2["slave_handler (Idempotency)\n+ spi_proto + laundry_ctrl (3x FSM)"]
+        IO["GPIO Driver + SysTick 1ms Timer\n(3x RGB LED + 3x Debounced Button)"]
+        SPIS --> CORE2 --> IO
     end
 
-    AHT["AHT20 Sensor\n(I2C Addr: 0x38, 3.3V)"]
-    OLED["OLED SSD1306 128x64\n(I2C Addr: 0x3C, 3.3V)"]
-    LED["Alert LED\n(PC13 Onboard / PB1 Ext)"]
+    M1["Washer #1\nRGB LED 1 + Button 1"]
+    M2["Washer #2\nRGB LED 2 + Button 2"]
+    M3["Washer #3\nRGB LED 3 + Button 3"]
+    OLED["Optional OLED SSD1306\n(PB6 SCL / PB7 SDA, 0x3C)"]
 
     PHONE <-->|"BLE GATT Write / Notify"| BLE
     CORE1 -->|"Structured Log"| PC1
     SPIM <-->|"SCK, MOSI, MISO, CS, SLAVE_RDY + GND"| SPIS
-    I2CBUS <--> AHT
-    I2CBUS --> OLED
-    CORE2 --> LED
+    IO <--> M1
+    IO <--> M2
+    IO <--> M3
+    CORE2 -.->|"Optional I2C Status"| OLED
     CORE2 -->|"USART1 TX Log"| PC2
 ```
 
-### 2.2. Lưu đồ chu trình giao dịch SPI 2 pha (End-to-End Sequence)
+### 2.2. Lưu đồ giao dịch SPI 2 pha & Vòng đời 1 máy giặt
 
 ```mermaid
 sequenceDiagram
     participant Phone as Smartphone (Simplicity Connect)
     participant ESP as MCU1 (ESP32 Master)
     participant STM as MCU2 (STM32 Slave)
-    participant I2C as Shared I2C (AHT20 + OLED)
+    participant HW as Washer #1 (RGB LED + Button)
     participant PC as Dual PC Console
 
-    Phone->>ESP: BLE GATT Write ("READ" / "TH 30" / "TEST CRC")
-    ESP->>PC: [Console 1] [BLE] RX_CMD -> [TX_REQ] SEQ=k
+    Phone->>ESP: BLE GATT Write ("BOOK 1")
+    ESP->>PC: [Console 1] [BLE] RX_CMD -> [TX_REQ] SEQ=k CMD=BOOK
     Note over ESP: ble_cmd_parse() -> spi_proto_encode() -> TX RingBuffer
 
     rect rgb(235, 245, 255)
         Note over ESP,STM: Pha 1: SPI Write Phase (MOSI[0] = 0xA5)
         ESP->>STM: Pull CS LOW (delay 60 us)
-        ESP->>STM: Clock REQ frame [0xA5, VER_TYPE, SEQ, CMD, LEN, PAYLOAD, CRC16]
+        ESP->>STM: Clock REQ [0xA5, 0x11, SEQ, 0x03, 0x01, 0x01, CRC16]
         STM-->>STM: SPI1_IRQn (RXNE) pushes bytes into RX RingBuffer
         ESP->>STM: Release CS HIGH (triggers STM32 EXTI4)
     end
 
     STM->>STM: FSM Parser checks SOF/VER/LEN/CRC16 & Idempotency (SEQ)
-    STM->>I2C: Update/Read AHT20 (0x38) & mark OLED (0x3C) dirty
-    STM->>PC: [Console 2] [SPI_RX] SEQ=k CRC=OK -> EXEC -> TX_ACK
+    STM->>HW: Washer #1 IDLE -> BOOKED (RGB = YELLOW, timer = 30s)
+    STM->>PC: [Console 2] [SPI_RX] SEQ=k CMD=BOOK M1 -> BOOKED (30s) -> TX_ACK
     STM->>STM: Preload 0xA5 into SPI1->DR, enable TXEIE
     STM->>ESP: Pull SLAVE_RDY HIGH (PB0 -> GPIO27 EXTI Rising)
 
@@ -80,30 +82,33 @@ sequenceDiagram
         Note over ESP,STM: Pha 2: SPI Read Phase (FIXED_READ_LEN = 16 bytes, MOSI[0] = 0xFF)
         ESP->>STM: Pull CS LOW (delay 60 us)
         ESP->>STM: Clock 16 dummy bytes (0xFF)
-        STM->>ESP: MISO returns ACK/NACK frame + 0xFF padding
+        STM->>ESP: MISO returns ACK [M1, BOOKED, 30s] + 0xFF padding
         ESP->>STM: Release CS HIGH -> EXTI4 sets SLAVE_RDY LOW & resets FSM
     end
 
-    ESP->>ESP: Verify SOF, CRC16, SEQ (Retry up to 2x on Timeout/CRC/BUSY)
-    ESP->>PC: [Console 1] [RESULT] SEQ=k STATUS=ACK T=28.5C H=65.4% RTT=6ms
-    ESP-->>Phone: BLE Notify ("T=28.5C H=65.4% OK")
+    ESP->>PC: [Console 1] [RESULT] SEQ=k CMD=BOOK M1=BOOKED(30s) RTT=6ms
+    ESP-->>Phone: BLE Notify ("M1 BOOKED 30s")
+
+    Note over HW,STM: Nguoi dung den may giat bam Button 1
+    HW->>STM: Button 1 pressed (debounced 30ms)
+    STM->>HW: Washer #1 BOOKED -> WASHING (RGB = BLUE, countdown 15s)
+    STM->>PC: [Console 2] [BTN] M1 START WASHING (15s)
 ```
 
-**Tóm tắt chu trình 3 bước:**
-1. **Nhận lệnh BLE:** Smartphone kết nối `MINI_ENV_BLE` và ghi chuỗi UTF-8 (VD `READ`, `RATE 2000`, `TH 30`, `TEST CRC`) vào Command Characteristic.
-2. **Pha Write (MCU1 → MCU2):**
-   - MCU1 kiểm tra cú pháp qua `ble_cmd_parse(data, len)`. Nếu là lệnh nghiệp vụ, đóng gói khung `REQ` (`SOF=0xA5`, `SEQ` tăng dần); nếu là lệnh `TEST ...`, MCU1 chủ động tạo khung thử nghiệm (lật bit CRC, gửi rác trước `SOF`, lặp `SEQ`, sai `VER`/`CMD`, hoặc bắn burst).
-   - MCU1 kéo `CS` xuống `LOW` (giữ trễ `>= 50 µs`), truyền khung không chặn (`spi_device_queue_trans` + `post_cb` + `spi_device_get_trans_result`) qua TX Circular Buffer, rồi nhả `CS` lên `HIGH`.
-   - MCU2 nhận từng byte trong `SPI1_IRQn` (`RXNE`) vào RX Circular Buffer; byte đầu `MOSI[0] == 0xA5` xác nhận **Write Phase** (tắt `TXEIE`). Vòng `main()` chạy FSM parser kiểm tra `SOF`, `VER`, `LEN`, `CRC-16`.
-3. **Thực thi & Pha Read (MCU2 → MCU1):**
-   - MCU2 kiểm tra Idempotency (`has_last_seq && req.seq == last_seq`), thực thi lệnh trên `env_ctrl`, đóng gói `ACK`/`NACK` vào TX Circular Buffer, xả shift register SPI (`SPE=0→1`), nạp trước byte `0xA5` vào `SPI1->DR`, bật `TXEIE`, rồi kéo `SLAVE_RDY = HIGH`.
-   - MCU1 bắt ngắt `SLAVE_RDY` cạnh lên, kéo `CS = LOW` (`>= 50 µs`), clock cố định **`FIXED_READ_LEN = 16 bytes`** dummy `0xFF` để đọc phản hồi về RX Circular Buffer, nhả `CS = HIGH`.
-   - Tại cạnh lên `CS`, `EXTI4` của MCU2 kéo `SLAVE_RDY = LOW`, tắt `TXEIE`, reset sạch parser FSM.
-   - MCU1 kiểm tra `SEQ` và `CRC-16`:
-     - Nếu `ACK` hợp lệ → in `[RESULT]`/`[STAT]` ra Console + BLE Notify.
-     - Nếu `NACK(ERR_CRC)` hoặc `NACK(ERR_BUSY)` hoặc lỗi CRC/Timeout → **tự động Retry tối đa 2 lần giữ nguyên `SEQ`**.
-     - Nếu `NACK` lỗi logic (`ERR_UNSUPPORTED_VER`, `ERR_UNKNOWN_CMD`, `ERR_INVALID_LEN`, `ERR_OUT_OF_RANGE`) → không Retry, in `[ERROR]` ngay.
-   - Song song trên MCU2, vòng `main()` tự động đọc **AHT20** định kỳ theo `sample_rate_ms` (`500..10000 ms`), cập nhật LED cảnh báo nếu `temp_x10 >= thresh_c * 10`, vẽ lại **OLED** khi dữ liệu thay đổi và in log qua **USART1 (`PA9`)** mà không chặn ngắt SPI.
+### 2.3. Máy trạng thái của từng máy giặt (`laundry_ctrl` — 3 máy độc lập)
+
+```mermaid
+stateDiagram-v2
+    [*] --> IDLE: Boot (LED = GREEN)
+    IDLE --> BOOKED: BLE "BOOK id" (LED = YELLOW, hold 30s)
+    IDLE --> WASHING: Button pressed / BLE "START id" (LED = BLUE, 15s)
+    BOOKED --> IDLE: BLE "CANCEL id" OR hold timeout 30s (LED = GREEN)
+    BOOKED --> WASHING: Button pressed / BLE "START id" (LED = BLUE, 15s)
+    WASHING --> WASHING: BLE "EXT id" (+10s, max 240s)
+    WASHING --> DONE: Countdown reaches 0s (LED = RED/MAGENTA)
+    WASHING --> IDLE: BLE "RESET id" (Emergency/admin reset)
+    DONE --> IDLE: Button pressed (collect clothes) OR BLE "RESET id"
+```
 
 ---
 
@@ -120,33 +125,30 @@ sequenceDiagram
 ### Phân chia quyền sở hữu (Nhóm 3 người)
 | Thành viên | Phạm vi sở hữu | Trách nhiệm chính |
 | :--- | :--- | :--- |
-| **Dev 1 (MCU1 — ESP32)** | `shared/*/spi_proto.*`, `shared/*/ble_cmd_parser.*`, `shared/*/master_session.*`, `hal/common/hal_time.h`, `hal/mcu1/*`, `firmware/mcu1_esp32/` | NimBLE `MINI_ENV_BLE`, parser 7 lệnh nghiệp vụ + 6 lệnh `TEST`, SPI Master FSM + Retry/Fault Injection, Console 1 |
-| **Dev 2 (MCU2 — STM32)** | `shared/*/ring_buffer.*`, `shared/*/slave_handler.*`, `shared/*/env_ctrl.*`, `hal/mcu2/*`, `firmware/mcu2_stm32/` | Circular Buffer SPSC, SPI1 Slave ISR + `EXTI4`, Soft-I2C chung cho AHT20 (`0x38`) & OLED (`0x3C`), Alert LED, `USART1` Console 2 |
-| **Dev 3 (QA / Test Engineer)** | `tests/host/`, `tests/hil/`, kịch bản kiểm thử & báo cáo test | Viết & mở rộng `test_core.c` (C99 thuần kiểm tra `ring_buffer`, `spi_proto`, `ble_cmd_parser`, `slave_handler`, `env_ctrl`), viết script Python `hil_test_runner.py` đọc log 2 MCU & chấm báo cáo tự động, thực hiện kiểm thử BLE (Simplicity Connect) + 6 lệnh `TEST` Fault-Injection + tổng hợp bằng chứng log cho báo cáo |
+| **Dev 1 (MCU1 — ESP32)** | `shared/*/spi_proto.*`, `shared/*/ble_cmd_parser.*`, `shared/*/master_session.*`, `hal/common/hal_time.h`, `hal/mcu1/*`, `firmware/mcu1_esp32/` | NimBLE `LAUNDRY_BLE`, parser 7 lệnh nghiệp vụ máy giặt + 6 lệnh `TEST`, SPI Master FSM + Retry/Fault Injection, Console 1 |
+| **Dev 2 (MCU2 — STM32)** | `shared/*/ring_buffer.*`, `shared/*/slave_handler.*`, `shared/*/laundry_ctrl.*`, `hal/mcu2/*`, `firmware/mcu2_stm32/` | Circular Buffer SPSC, SPI1 Slave ISR + `EXTI4`, FSM quản lý 3 máy giặt + timer đếm ngược, 3 LED RGB + 3 nút nhấn chống dội, tùy chọn OLED (`PB6/PB7`), `USART1` Console 2 |
+| **Dev 3 (QA / Test Engineer)** | `tests/host/`, `tests/hil/`, kịch bản kiểm thử & báo cáo test | Viết & mở rộng `test_core.c` (C99 thuần kiểm tra `ring_buffer`, `spi_proto`, `ble_cmd_parser`, `slave_handler`, `laundry_ctrl`), viết script Python `hil_test_runner.py` đọc log 2 MCU, thực hiện kiểm thử BLE + nút nhấn + 6 lệnh `TEST` Fault-Injection & tổng hợp báo cáo |
 
 ---
 
-## 4. Hardware Pinout & Shopping List (Mạch đục lỗ / Breadboard — Toàn bộ 3.3V)
+## 4. Hardware Pinout & Shopping List (Toàn bộ 3.3V — Siêu gọn, 0 nhiễu nguồn)
 
-### 4.1. Danh sách linh kiện cần mua (BOM siêu gọn)
+### 4.1. Danh sách linh kiện cần mua (BOM)
 | STT | Linh kiện | SL | Ghi chú |
 | :-: | :--- | :-: | :--- |
-| 1 | **ESP32-WROOM-32 DevKit v1** + cáp USB dữ liệu | 1 | MCU1 (BLE + SPI Master + Console 1) |
-| 2 | **STM32F103C8T6 Blue Pill** | 1 | MCU2 (SPI Slave + I2C + Console 2) |
+| 1 | **ESP32-WROOM-32 DevKit v1** + cáp USB dữ liệu | 1 | MCU1 (BLE `LAUNDRY_BLE` + SPI Master + Console 1) |
+| 2 | **STM32F103C8T6 Blue Pill** | 1 | MCU2 (SPI Slave + quản lý 3 máy giặt + Console 2) |
 | 3 | **Mạch nạp ST-Link V2** | 1 | Nạp & debug STM32 qua SWD (`PA13/PA14`) |
-| 4 | **Cảm biến AHT20 (module I2C 3.3V)** | 1 | Địa chỉ cố định `0x38`, chung bus I2C với OLED |
-| 5 | **OLED 0.96" SSD1306 128×64 I2C (4 chân)** | 1 | Địa chỉ `0x3C`, chung bus I2C với AHT20 |
-| 6 | **Mạch USB-TTL (CP2102 hoặc CH340, chọn mức 3.3V)** | 1 | Xem log Console 2 của STM32 (`PA9`) song song ESP32 |
-| 7 | **Bo đục lỗ (hoặc Breadboard) + Header cái + Dây jumper** | 1 bộ | Nối 6 dây SPI/GND + 4 dây I2C chung |
-| 8 | *(Tùy chọn)* **1 LED đỏ 5mm + trở 330Ω** *(hoặc Buzzer 3.3V)* | 1 | Nối `PB1` cho nổi bật hơn LED onboard `PC13` |
-| 9 | *(Dự phòng)* **2 điện trở 4.7kΩ** | 2 | Dự phòng pull-up I2C nếu module AHT20/OLED không có sẵn |
+| 4 | **LED RGB 4 chân (Common Cathode)** *(ưu tiên cực âm chung)* | 3 | Mô phỏng màu trạng thái cho 3 máy giặt |
+| 5 | **Điện trở 220Ω – 330Ω** | 9 | Hạn dòng cho 9 chân màu (3 LED RGB × 3 màu) |
+| 6 | **Nút nhấn 2 chân / 4 chân (Tactile Switch)** | 3 | Mô phỏng thao tác bấm bắt đầu giặt / xác nhận lấy đồ (dùng Internal Pull-Up của STM32, nối về GND) |
+| 7 | **Mạch USB-TTL (CP2102 hoặc CH340, chọn mức 3.3V)** | 1 | Xem log Console 2 của STM32 (`PA9`) song song ESP32 |
+| 8 | **Breadboard / Bo đục lỗ + Dây jumper** | 1 bộ | Đấu nối 3.3V, chung GND |
+| 9 | *(Tùy chọn)* **OLED 0.96" SSD1306 I2C (`0x3C`)** | 1 | Nối `PB6/PB7` hiện đếm ngược 3 máy + MSSV nhóm |
 
-> **Xác nhận dùng chung 1 bus I2C trên STM32F103C8T6:**
-> - **Hoàn toàn đủ và tối ưu:** AHT20 (`0x38`) và OLED SSD1306 (`0x3C`) khác địa chỉ nên mắc song song chung 2 chân **`PB6 (SCL)`** và **`PB7 (SDA)`**.
-> - **Nguồn chung 3.3V sạch:** Cả AHT20 (~1 mA) và OLED (~20 mA) đều cấp `3.3V` từ chân `3V3` của Blue Pill. Không cần nguồn rời 5V–12V hay IC cầu H.
-> - **Lưu ý bắt buộc khi đấu dây:** Nối **chung dây `GND`** giữa ESP32, STM32 Blue Pill và USB-TTL; giữ dây SPI ngắn (`<= 15 cm`) để sóng sạch ở `250 kHz`.
+> **Lưu ý chọn LED RGB:** Chọn **Common Cathode (âm chung)** thì chân chung nối `GND`, xuất mức `HIGH (1)` là sáng; nếu lỡ mua **Common Anode (dương chung)** thì chân chung nối `3.3V` và chỉ cần đổi 1 macro `#define LED_RGB_ACTIVE_LOW (1)` trong `bsp_laundry_io.h`.
 
-### 4.2. Sơ đồ đấu chân chốt (Finalized Pinout)
+### 4.2. Sơ đồ đấu chân chốt trên Blue Pill (Không đụng JTAG `PA15/PB3/PB4`, không đụng USB `PA11/PA12`, không đụng `BOOT1 PB2`)
 
 | Nhóm tín hiệu | MCU1 (ESP32-WROOM-32) | MCU2 (STM32F103C8T6) | Ngoại vi / Ghi chú |
 | :--- | :--- | :--- | :--- |
@@ -155,39 +157,53 @@ sequenceDiagram
 | **SPI MISO** | `GPIO19` (VSPI) | `PA6` (SPI1_MISO) | Slave → Master |
 | **SPI CS** | `GPIO5` (Manual Output) | `PA4` (SPI1_NSS + `EXTI4`) | Active-Low, setup delay `>= 50 µs` (`60 µs`) |
 | **SLAVE_RDY** | `GPIO27` (Input Pull-Down + EXTI Rising) | `PB0` (Output Push-Pull) | Active-High, init `LOW` |
-| **Common GND** | `GND` | `GND` | Nối chung cả ESP32, STM32, USB-TTL |
-| **Shared I2C SCL** | — | `PB6` (Soft-I2C Open-Drain) | Nối song song `SCL` của **AHT20 (`0x38`)** & **OLED (`0x3C`)** |
-| **Shared I2C SDA** | — | `PB7` (Soft-I2C Open-Drain) | Nối song song `SDA` của **AHT20 (`0x38`)** & **OLED (`0x3C`)** |
-| **Alert LED** | — | `PC13` (Onboard, Active-Low) + `PB1` (Ext, Active-High) | Sáng khi quá ngưỡng `T >= TH` (chế độ `AUTO`) hoặc `LED ON` |
+| **Common GND** | `GND` | `GND` | Nối chung ESP32, STM32, USB-TTL, 3 LED RGB, 3 Button |
+| **Washer #1** | — | `PA0 (R1)`, `PA1 (G1)`, `PA2 (B1)`, `PA3 (BTN1)` | 4 chân liền kề bên trái Blue Pill; `BTN1` Input Pull-Up về GND |
+| **Washer #2** | — | `PB12 (R2)`, `PB13 (G2)`, `PB14 (B2)`, `PB15 (BTN2)` | 4 chân liền kề bên phải Blue Pill; `BTN2` Input Pull-Up về GND |
+| **Washer #3** | — | `PB1 (R3)`, `PB10 (G3)`, `PB11 (B3)`, `PB8 (BTN3)` | `BTN3` Input Pull-Up về GND |
+| **Optional OLED** | — | `PB6 (SCL)`, `PB7 (SDA)` | Soft-I2C Open-Drain, SSD1306 `0x3C` (3.3V) |
+| **Heartbeat LED** | — | `PC13` (Onboard) | Nháy chậm mỗi 1s báo STM32 đang chạy bình thường |
 | **PC Console 1** | USB-UART0 (`115200 bps`) | — | Log BLE, SPI Master, Kết quả, Báo cáo Test |
-| **PC Console 2** | — | `PA9` (`USART1_TX`, `115200 bps`) | Nối vào chân `RXD` của USB-TTL (cùng `GND`) |
+| **PC Console 2** | — | `PA9` (`USART1_TX`, `115200 bps`) | Nối vào `RXD` của USB-TTL (cùng `GND`) |
 | **Flash / Debug** | USB | `PA13 (SWDIO)`, `PA14 (SWCLK)` | Nạp bằng ST-Link V2 |
+
+### 4.3. Bảng quy ước màu LED RGB (trực quan cho từng máy)
+| Trạng thái máy giặt | Mã enum | Màu LED RGB (`R, G, B`) | Ý nghĩa |
+| :--- | :---: | :--- | :--- |
+| `LAUNDRY_ST_IDLE` | `0` | **Xanh lá** `(0, 1, 0)` | Máy trống, sẵn sàng đặt hoặc bấm giặt ngay |
+| `LAUNDRY_ST_BOOKED` | `1` | **Vàng** `(1, 1, 0)` | Đã đặt qua BLE (giữ chỗ `30s`, quá hạn tự trả về `IDLE`) |
+| `LAUNDRY_ST_WASHING` | `2` | **Xanh dương** `(0, 0, 1)` | Đang chạy chu trình giặt (đếm ngược timer) |
+| `LAUNDRY_ST_DONE` | `3` | **Đỏ / Tím nháy** `(1, 0, 1)` nháy `500 ms` | Đã giặt xong, chờ người dùng nhấn nút lấy đồ hoặc `RESET` |
 
 ---
 
-## 5. Project Structure (V2.0)
+## 5. Project Structure (V3.0)
 
 ```text
 .
-├── SPEC.md                                 # Đặc tả nguồn sự thật duy nhất (V2.0)
+├── SPEC.md                                 # Đặc tả nguồn sự thật duy nhất (V3.0 — 3 Máy giặt KTX)
 ├── README.md                               # Hướng dẫn build, pinout & phân công
-├── docs/                                   # Tài liệu thiết kế V-Model + hướng dẫn vấn đáp
+├── docs/                                   # Hướng dẫn chi tiết Dev 1/2/3 (Mermaid) + PDF tham khảo
+│   ├── dev1-esp32-work-guide.md
+│   ├── dev2-stm32-work-guide.md
+│   ├── dev3-qa-test-work-guide.md
+│   └── uart-a-hardware-communication-protocol.pdf
 ├── shared/                                 # Thư viện C99 thuần dùng chung MCU1, MCU2 và Host Self-Test
 │   ├── CMakeLists.txt
 │   ├── include/
 │   │   ├── ring_buffer.h                   # Dev 2: Static SPSC Circular Buffer (>= 128 B)
-│   │   ├── spi_proto.h                     # Dev 1: Custom Binary SPI Protocol V2.0 + CRC-16
-│   │   ├── ble_cmd_parser.h                # Dev 1: Parse 7 lệnh nghiệp vụ + 6 lệnh TEST
+│   │   ├── spi_proto.h                     # Dev 1: Custom Binary SPI Protocol V3.0 + CRC-16
+│   │   ├── ble_cmd_parser.h                # Dev 1: Parse 7 lệnh máy giặt + 6 lệnh TEST
 │   │   ├── master_session.h                # Dev 1: SPI Master 2-pha FSM + Retry + Fault Injection
 │   │   ├── slave_handler.h                 # Dev 2: SPI Slave FSM + Idempotency cache
-│   │   └── env_ctrl.h                      # Dev 2: AHT20 sampling + Threshold Alert + LED + OLED + Stat
+│   │   └── laundry_ctrl.h                  # Dev 2: FSM 3 máy giặt + timer đếm ngược + nút nhấn + stats
 │   └── src/
 │       ├── ring_buffer.c
 │       ├── spi_proto.c
 │       ├── ble_cmd_parser.c
 │       ├── master_session.c
 │       ├── slave_handler.c
-│       └── env_ctrl.c
+│       └── laundry_ctrl.c
 ├── hal/                                    # Header giao diện phần cứng (Link-Time Seam)
 │   ├── CMakeLists.txt
 │   ├── common/
@@ -198,9 +214,8 @@ sequenceDiagram
 │   │   └── hal_ble_notify.h                # Dev 1: BLE Status Characteristic Notify
 │   └── mcu2/
 │       ├── hal_spi_slave.h                 # Dev 2: SPI1 Slave ISR + TX/RX RB + SLAVE_RDY
-│       ├── hal_aht20.h                     # Dev 2: Đọc nhiệt độ/độ ẩm AHT20 (số nguyên x10)
-│       ├── hal_oled.h                      # Dev 2: Hiển thị OLED 128x64 (T, H, TH, Alert, MSSV)
-│       ├── hal_led.h                       # Dev 2: Điều khiển LED cảnh báo (PC13 / PB1)
+│       ├── hal_laundry_io.h                # Dev 2: 3x LED RGB (R/G/B) + 3x Button read + Heartbeat PC13
+│       ├── hal_oled.h                      # Dev 2: Optional OLED SSD1306 128x64 (3 máy + MSSV)
 │       └── hal_uart_log.h                  # Dev 2: In log STM32 ra USART1 (PA9)
 ├── firmware/
 │   ├── mcu1_esp32/                         # ESP-IDF v5.x (NimBLE + VSPI + EXTI + Console 1)
@@ -221,15 +236,15 @@ sequenceDiagram
 │           ├── main.c
 │           ├── bsp_rcc_systick.c/.h        # Clock 72 MHz + SysTick 1 ms
 │           ├── bsp_spi_slave.c/.h          # SPI1 Slave ISR + EXTI4 (CS) + PB0 (SLAVE_RDY)
-│           ├── bsp_i2c_bus.c/.h            # Shared Soft-I2C Open-Drain (PB6 SCL / PB7 SDA)
-│           ├── bsp_aht20.c/.h              # Driver AHT20 (0x38), chuyển đổi số nguyên 0 float
-│           ├── bsp_oled_led.c/.h           # Driver SSD1306 (0x3C) + LED PC13/PB1
+│           ├── bsp_laundry_io.c/.h         # 3x RGB LED + 3x Button (Pull-Up + debounce) + PC13
+│           ├── bsp_i2c_bus.c/.h            # Optional Soft-I2C (PB6/PB7) cho OLED
+│           ├── bsp_oled.c/.h               # Optional OLED SSD1306 (0x3C)
 │           └── bsp_uart_log.c/.h           # USART1 TX (PA9, 115200 bps) cho Console 2
 └── tests/                                  # Kiểm thử gọn nhẹ (không dùng CppUTest)
     ├── host/
-    │   └── test_core.c                     # Self-test C99 thuần (assert, biên dịch 1 lệnh gcc)
+    │   └── test_core.c                     # Self-test C99 thuần (assert, 1 lệnh gcc)
     └── hil/
-        ├── hil_test_runner.py              # Script Python đọc log song song 2 MCU & tổng hợp báo cáo
+        ├── hil_test_runner.py              # Script Python đọc log song song 2 MCU & lưu báo cáo
         └── requirements.txt
 ```
 
@@ -238,27 +253,27 @@ sequenceDiagram
 ## 6. Functional Requirements
 
 ### 6.1. Wireless Subsystem — BLE & PC Console 1 (MCU1)
-- **REQ-FUNC-001 (BLE Roles):** MCU1 chạy BLE Peripheral / Advertiser tên **`MINI_ENV_BLE`**. Smartphone chạy **Simplicity Connect** (hoặc nRF Connect) làm Scanner.
+- **REQ-FUNC-001 (BLE Roles):** MCU1 chạy BLE Peripheral / Advertiser tên **`LAUNDRY_BLE`**. Smartphone chạy **Simplicity Connect** (hoặc nRF Connect) làm Scanner.
 - **REQ-FUNC-002 (GATT Service):** 1 Custom GATT Service gồm Command Characteristic (`Write` / `Write Without Response`) và Status Characteristic (`Read`, `Notify`).
-- **REQ-FUNC-003 (BLE Business Command Grammar):** Không phân biệt hoa/thường, cắt khoảng trắng đầu/cuối và `\r\n`, parser nhận `(const uint8_t *data, size_t len)` không giả định `'\0'`, tối đa `32 bytes`:
-  - `PING` — Kiểm tra kết nối SPI.
-  - `READ` — Đọc ngay nhiệt độ & độ ẩm từ AHT20, cập nhật OLED và trả kết quả về Console.
-  - `RATE <500..10000>` — Đổi chu kỳ tự động lấy mẫu AHT20 trên STM32 (đơn vị `ms`, mặc định `1000 ms`, làm tròn bội số `100 ms`).
-  - `TH <10..80>` — Cài ngưỡng cảnh báo nhiệt độ (`°C`, mặc định `30°C`).
-  - `TH +` / `TH -` — Tăng / giảm ngưỡng cảnh báo `±2°C` (kẹp trong `10..80°C`).
-  - `LED <AUTO|ON|OFF>` — Chế độ đèn cảnh báo (`AUTO`: bật khi `T >= TH`, `ON`: bật cưỡng bức, `OFF`: tắt cưỡng bức).
-  - `STAT` — Đọc toàn bộ thông số (`T`, `H`, `TH`, `RATE`, `MODE/LED/ALERT`, `RX_OK`, `RX_ERR`).
+- **REQ-FUNC-003 (BLE Business Commands — 3 Washing Machines):** Không phân biệt hoa/thường, cắt khoảng trắng/`\r\n`, parser nhận `(const uint8_t *data, size_t len)` tối đa `32 bytes`:
+  - `PING` — Kiểm tra kết nối SPI giữa 2 MCU.
+  - `STAT` — Xem trạng thái & thời gian còn lại (giây) của cả 3 máy giặt (`M1`, `M2`, `M3`) + bộ đếm gói SPI `OK/ERR`.
+  - `BOOK <1..3>` — Đặt trước máy giặt `1`, `2` hoặc `3` (yêu cầu máy đang `IDLE`, giữ chỗ `30s`; nếu máy bận trả `NACK(ERR_BUSY)`).
+  - `CANCEL <1..3>` — Hủy đặt trước cho máy đang `BOOKED` → trả về `IDLE`.
+  - `START <1..3> [5..240]` — Bắt đầu chu trình giặt từ xa cho máy đang `IDLE` hoặc `BOOKED` với thời gian `5..240s` (bỏ trống mặc định `15s` để dễ demo).
+  - `EXT <1..3>` — Gia hạn thêm `+10s` cho máy đang `WASHING` (kẹp tối đa `240s`).
+  - `RESET <1..3>` — Xác nhận lấy đồ / đưa máy `1..3` về `IDLE`.
 - **REQ-FUNC-004 (BLE SPI Protocol Fault-Injection Test Commands — chạy cục bộ trên MCU1):**
-  - `TEST CRC` — Cố tình đảo 1 bit CRC ở lần gửi đầu để kiểm chứng STM32 trả `NACK(ERR_CRC)` và ESP32 tự Retry cùng `SEQ` thành công.
-  - `TEST IDEMP` — Gửi `TH +` thành công rồi cố tình gửi trùng lại đúng khung `SEQ` cũ lần 2 để kiểm chứng STM32 trả cache `ACK` và **không tăng ngưỡng 2 lần**.
-  - `TEST NOISE` — Gửi `4 byte` rác (`0x00 0xFF 0x12 0x34`) ngay trước khung `PING` (`0xA5 ...`) để kiểm chứng FSM Resync của STM32.
-  - `TEST VER` — Gửi khung sai phiên bản (`VER = 0x02`) để kiểm chứng STM32 trả `NACK(ERR_UNSUPPORTED_VER)` và Master không retry.
-  - `TEST CMD` — Gửi khung hợp lệ CRC nhưng mã lệnh lạ (`CMD = 0x7F`) để kiểm chứng `NACK(ERR_UNKNOWN_CMD)`.
-  - `TEST BURST [1..50]` — Bắn liên tiếp `N` gói (mặc định `20`) kiểm tra tải Interrupt + Circular Buffer và in thống kê `OK/FAIL`, `RTT min/avg/max`.
+  - `TEST CRC` — Đảo 1 bit CRC ở lần gửi đầu của `PING` để chứng minh STM32 trả `NACK(ERR_CRC)` và ESP32 tự Retry giữ nguyên `SEQ` thành công.
+  - `TEST IDEMP [1..3]` — Gửi lệnh `BOOK <id>` (mặc định máy `1`) thành công rồi **tự gửi trùng lại đúng khung `SEQ` cũ lần 2** để chứng minh STM32 trả ACK cache (không báo lỗi nhầm `ERR_BUSY`).
+  - `TEST NOISE` — Gửi `4 byte` rác (`0x00 0xFF 0x12 0x34`) ngay trước khung `PING` (`0xA5 ...`) để chứng minh FSM Resync của STM32.
+  - `TEST VER` — Gửi khung sai phiên bản (`VER = 0x02`) để chứng minh STM32 trả `NACK(ERR_UNSUPPORTED_VER)` và Master không retry.
+  - `TEST CMD` — Gửi khung hợp lệ CRC nhưng mã lệnh lạ (`CMD = 0x7F`) để chứng minh `NACK(ERR_UNKNOWN_CMD)`.
+  - `TEST BURST [1..50]` — Bắn liên tiếp `N` gói `PING` (mặc định `20`) kiểm tra tải Interrupt + Circular Buffer và in thống kê `OK/FAIL`, `RTT min/avg/max`.
 - **REQ-FUNC-005 (Invalid Input, Queue & Re-advertising):**
-  - Chuỗi sai cú pháp, ngoài biên (`TH 99`, `RATE 100`), hoặc `> 32 bytes` → không gửi SPI, in `[ERROR] BLE_PARSE`.
-  - Hàng đợi tĩnh `4` lệnh trên MCU1; đầy → từ chối và in `[WARN] BUSY`.
-  - Tự phát quảng bá BLE lại trong `<= 1000 ms` sau khi ngắt kết nối.
+  - Cú pháp sai, ID máy ngoài `1..3` (`BOOK 4`, `BOOK 0`), thời gian ngoài `5..240`, hoặc `> 32 bytes` → chặn ở ESP32, in `[ERROR] BLE_PARSE`.
+  - Hàng đợi tĩnh `4` lệnh trên MCU1; đầy → in `[WARN] BUSY`.
+  - Tự phát quảng bá BLE lại trong `<= 1000 ms` sau khi điện thoại ngắt kết nối.
 
 ### 6.2. Wired SPI Driver & Circular Buffer (Mức 7–8đ)
 - **REQ-FUNC-006 (SPI Bus):** Mode 0 (`CPOL=0, CPHA=0`), 8-bit, MSB First, mặc định `250 kHz`, Manual `CS` (`>= 50 µs` setup time), `SLAVE_RDY` EXTI cạnh lên.
@@ -267,58 +282,52 @@ sequenceDiagram
   - MCU1 dùng `spi_device_queue_trans()` + `post_cb` + `spi_device_get_trans_result()` kết hợp TX/RX Circular Buffer.
 - **REQ-FUNC-008 (Static Circular Buffer):** Cấp phát tĩnh, dung lượng lũy thừa của 2 (`>= 128 bytes`), SPSC an toàn giữa ISR và main loop; đầy thì drop byte mới và tăng `overflow_count`.
 
-### 6.3. Custom Binary SPI Transaction Protocol V2.0 (Mức 9–10đ)
+### 6.3. Custom Binary SPI Transaction Protocol V3.0 (Mức 9–10đ)
 - **REQ-FUNC-009 (Binary Frame Layout):**
   - `[SOF=0xA5 (1B)] [VER_TYPE (1B)] [SEQ (1B)] [CMD (1B)] [LEN (1B)] [PAYLOAD (0..32B)] [CRC16 Big-Endian (2B)]`
   - `VER = 0x1`, `TYPE`: `0x1=REQ`, `0x2=ACK`, `0x3=NACK`.
   - `CRC-16/CCITT-FALSE` (`Poly=0x1021`, `Init=0xFFFF`, `"123456789" -> 0x29B1`), tính từ `SOF` đến hết `PAYLOAD`.
   - Pha Read cố định **`FIXED_READ_LEN = 16 bytes`** (mọi `ACK`/`NACK` có `LEN <= 9 bytes`, byte dư đệm `0xFF`).
-- **REQ-FUNC-010 (Command & Error Code Table V2.0):**
+- **REQ-FUNC-010 (Command & Error Code Table V3.0):**
 
-| Mã `CMD` | Tên lệnh | `REQ` Payload | `ACK` Payload (`<= 9 bytes`) |
+| Mã `CMD` | Tên lệnh | `REQ` Payload | `ACK` Payload (`<= 8 bytes`, tổng khung `<= 15B <= 16B`) |
 | :--- | :--- | :--- | :--- |
 | `0x01` | `CMD_PING` | `LEN = 0` | `LEN = 1`: `[0x55]` |
-| `0x02` | `CMD_READ_SENSOR` | `LEN = 0` | `LEN = 5`: `[temp_hi, temp_lo, humi_hi, humi_lo, alert]` |
-| `0x03` | `CMD_SET_THRESH` | `LEN = 1`: `[thresh_c]` (`10..80`) | `LEN = 2`: `[thresh_c, alert]` |
-| `0x04` | `CMD_STEP_THRESH` | `LEN = 1`: `[delta]` (`int8_t`, `+2`/`-2`) | `LEN = 2`: `[thresh_c, alert]` |
-| `0x05` | `CMD_SET_LED` | `LEN = 1`: `[mode]` (`0=OFF, 1=ON, 2=AUTO`) | `LEN = 2`: `[mode, led_state]` |
-| `0x06` | `CMD_SET_RATE` | `LEN = 2`: `[rate_hi, rate_lo]` (`500..10000 ms`, BE) | `LEN = 2`: `[rate_hi, rate_lo]` |
-| `0x07` | `CMD_GET_STAT` | `LEN = 0` | `LEN = 9`: `[temp_hi, temp_lo, humi_hi, humi_lo, thresh_c, rate_100ms, flags, rx_ok, rx_err]` |
+| `0x02` | `CMD_GET_STAT` | `LEN = 0` | `LEN = 8`: `[m1_st, m1_sec, m2_st, m2_sec, m3_st, m3_sec, rx_ok, rx_err]` |
+| `0x03` | `CMD_BOOK` | `LEN = 1`: `[machine_id]` (`1..3`) | `LEN = 3`: `[machine_id, state, rem_sec]` |
+| `0x04` | `CMD_CANCEL` | `LEN = 1`: `[machine_id]` (`1..3`) | `LEN = 3`: `[machine_id, state, rem_sec]` |
+| `0x05` | `CMD_START` | `LEN = 2`: `[machine_id, dur_sec]` (`0`→`15s`) | `LEN = 3`: `[machine_id, state, rem_sec]` |
+| `0x06` | `CMD_EXTEND` | `LEN = 2`: `[machine_id, add_sec]` (`+10s`) | `LEN = 3`: `[machine_id, state, rem_sec]` |
+| `0x07` | `CMD_RESET` | `LEN = 1`: `[machine_id]` (`1..3`) | `LEN = 3`: `[machine_id, state, rem_sec]` |
 
-  - **Định dạng số nguyên không dùng `float`:**
-    - `temp_x10`: `int16_t` Big-Endian (đơn vị `0.1°C`, VD `28.5°C` = `285`).
-    - `humi_x10`: `uint16_t` Big-Endian (đơn vị `0.1%RH`, VD `65.4%` = `654`).
-    - `rate_100ms`: `uint8_t` = `sample_rate_ms / 100U` (`5..100` ứng với `500..10000 ms`).
-    - `flags`: bit `0` = `alert (0/1)`, bit `1` = `led_state (0/1)`, bit `3:2` = `led_mode (0=OFF, 1=ON, 2=AUTO)`, bit `4` = `sensor_ok (1=OK, 0=ERR)`.
-  - **`NACK` (`LEN = 1`: `[error_code]`):** `0x01 ERR_CRC`, `0x02 ERR_UNSUPPORTED_VER`, `0x03 ERR_UNKNOWN_CMD`, `0x04 ERR_INVALID_LEN`, `0x05 ERR_OUT_OF_RANGE`, `0x06 ERR_BUSY`, `0x07 ERR_EXEC_FAILED`.
+  - `m*_st`: `0 = IDLE`, `1 = BOOKED`, `2 = WASHING`, `3 = DONE`.
+  - `m*_sec`: `uint8_t` thời gian còn lại tính bằng giây (`0` khi `IDLE` hoặc `DONE`).
+  - **`NACK` (`LEN = 1`: `[error_code]`):** `0x01 ERR_CRC`, `0x02 ERR_UNSUPPORTED_VER`, `0x03 ERR_UNKNOWN_CMD`, `0x04 ERR_INVALID_LEN`, `0x05 ERR_OUT_OF_RANGE`, `0x06 ERR_BUSY` *(máy giặt đang bận)*, `0x07 ERR_EXEC_FAILED` *(sai trạng thái chuyển đổi)*.
 
-- **REQ-FUNC-011 (Retry Policy & Idempotency):**
-  - Timeout chờ `SLAVE_RDY`: `300 ms`; tối đa `2 lần` Retry (giữ nguyên `SEQ`).
-  - **Retry có chọn lọc:** Chỉ tự động Retry khi gặp Timeout, lỗi `BAD_SOF`/`BAD_CRC`/lệch `SEQ`, hoặc nhận `NACK(ERR_CRC)` / `NACK(ERR_BUSY)`. **Không Retry** các `NACK` lỗi logic (`VER`, `CMD`, `LEN`, `OUT_OF_RANGE`).
+- **REQ-FUNC-011 (Selective Retry & Idempotency):**
+  - Timeout chờ `SLAVE_RDY`: `300 ms`; tối đa `2 lần` Retry giữ nguyên `SEQ`.
+  - **Retry có chọn lọc:** Chỉ tự động Retry khi gặp Timeout, lỗi `BAD_SOF`/`BAD_FRAME`, hoặc nhận **`NACK(ERR_CRC)`**. **Không Retry** các `NACK` logic/nghiệp vụ (`ERR_BUSY`, `ERR_UNSUPPORTED_VER`, `ERR_UNKNOWN_CMD`, `ERR_INVALID_LEN`, `ERR_OUT_OF_RANGE`, `ERR_EXEC_FAILED`).
   - **Idempotency an toàn trên MCU2:** Dùng `bool has_last_seq` (init `false`) + `last_seq` + bản sao khung phản hồi gần nhất. Trùng `SEQ` khi `has_last_seq == true` → không thực thi lại, trả khung cache.
 
-### 6.4. AHT20 Sensor, OLED Dashboard, Alert LED & STM32 Debug Console (MCU2)
-- **REQ-FUNC-012 (AHT20 Acquisition — Zero Float):**
-  - Giao tiếp I2C địa chỉ `0x38` qua Soft-I2C dùng chung với OLED (`PB6/PB7`).
-  - Công thức số nguyên từ 20-bit raw AHT20:
-    - `temp_x10 = (int16_t)(((int64_t)raw_temp * 2000LL) >> 20) - 500;`
-    - `humi_x10 = (uint16_t)(((uint64_t)raw_humi * 1000ULL) >> 20);`
-  - Tự động lấy mẫu định kỳ theo `sample_rate_ms` (`500..10000 ms`, mặc định `1000 ms`) trong vòng `main()` (dùng máy trạng thái không chặn `>= 80 ms` sau lệnh trigger `0xAC` để không bao giờ treo vòng lặp hay trễ phản hồi SPI!).
-- **REQ-FUNC-013 (Alert Logic & LED):**
-  - `alert = (sensor_ok && temp_x10 >= (int16_t)thresh_c * 10)`.
-  - `LED_MODE_OFF` → LED tắt; `LED_MODE_ON` → LED bật; `LED_MODE_AUTO` → LED bật khi `alert == true`.
-- **REQ-FUNC-014 (OLED SSD1306 128×64 Dashboard):**
-  - Màn hình chào `2000 ms`: tên dự án + MSSV 3 thành viên.
-  - Màn hình chính (chỉ vẽ lại khi dữ liệu thay đổi, tối đa `5 FPS`, sau khi đã nạp ACK SPI):
-    - Hàng 1: MSSV rút gọn + `AUTO/ON/OFF` + cờ `ALERT!` khi quá ngưỡng.
-    - Hàng 2–3: Nhiệt độ (`28.5 C`) & Độ ẩm (`65.4 %`).
-    - Hàng 4: `TH:30C` | `R:1.0s` | `OK:12 E:0`.
-- **REQ-FUNC-015 (STM32 Dual-Console Log — `USART1` `PA9`, 115200 bps):**
-  - In log gọn theo sự kiện: nhận khung SPI (`SEQ`, `CMD`, `CRC=OK/ERR`), phát hiện trùng `SEQ` (`IDEMP`), chu kỳ đọc AHT20, kích hoạt `ALERT`.
+### 6.4. Laundry Controller, 3x RGB LED, 3x Button & STM32 Debug Console (MCU2)
+- **REQ-FUNC-012 (3-Machine Non-Blocking FSM & Timers):**
+  - Cập nhật mỗi `1000 ms` bằng phép trừ không dấu `(uint32_t)(now_ms - last_sec_ms) >= 1000U`:
+    - `BOOKED`: giảm `rem_sec` từ `30s` về `0` → hết giờ tự hủy đặt chỗ về `IDLE` và in log `[TIMEOUT] M<id> BOOK EXPIRED -> IDLE`.
+    - `WASHING`: giảm `rem_sec` về `0` → tự chuyển sang `DONE` và in log `[DONE] M<id> WASHING FINISHED`.
+- **REQ-FUNC-013 (3 Physical Buttons with Software Debounce):**
+  - Đọc định kỳ mỗi `10 ms`, xác nhận nhấn ổn định sau `30 ms` (chống dội, chỉ kích 1 lần theo cạnh nhấn xuống `HIGH -> LOW`):
+    - Khi máy đang `IDLE` hoặc `BOOKED` → chuyển sang `WASHING` (`15s`).
+    - Khi máy đang `DONE` → xác nhận đã lấy đồ, chuyển về `IDLE`.
+    - Khi máy đang `WASHING` → bỏ qua (hoặc giữ nguyên trạng thái đang giặt).
+- **REQ-FUNC-014 (3x RGB LED & Optional OLED):**
+  - Cập nhật màu LED RGB tức thì theo bảng 4.3; trạng thái `DONE` nháy tím mỗi `500 ms`.
+  - Nếu có gắn OLED SSD1306 (`PB6/PB7`, `0x3C`): hiển thị MSSV nhóm + 3 dòng trạng thái `M1/M2/M3` kèm giây đếm ngược (`~2–5 FPS` chỉ khi dữ liệu đổi).
+- **REQ-FUNC-015 (STM32 Dual-Console Log — `USART1` `PA9`, `115200 bps`):**
+  - In log gọn mọi sự kiện: SPI RX/CRC/NACK, Idempotency cache hit, nhấn nút vật lý, hết giờ giữ chỗ/giặt xong.
 
 ---
 
 ## 7. Embedded Constraints & Verification
-- **Zero `malloc`**, **Zero `float` trên STM32**, **ISR siêu ngắn** (chỉ thao tác thanh ghi/ring buffer/task notify), xử lý xóa cờ lỗi `OVR`/`MODF` trên SPI1 STM32, dùng phép trừ không dấu `(uint32_t)(now - start) >= period` tránh tràn 32-bit tick.
-- **Level 1 — Host C99 Self-Test (`tests/host/test_core.c`):** Biên dịch 1 lệnh `gcc` (0 thư viện ngoài), kiểm tra `ring_buffer`, `spi_proto`, `ble_cmd_parser`, `slave_handler`, `env_ctrl`.
-- **Level 2 — Dual-Console & Python HIL (`tests/hil/hil_test_runner.py`):** Chạy trọn bộ kịch bản từ Simplicity Connect (`PING` → `READ` → `RATE 500` → `TH 28` → hà hơi lên AHT20 thấy `ALERT` + LED bật → `LED OFF` → `TEST CRC` → `TEST IDEMP` → `TEST NOISE` → `TEST VER` → `TEST CMD` → `TEST BURST 20` → rút/cắm dây `MISO` test Timeout & phục hồi), ghi log 2 MCU song song.
+- **Zero `malloc`**, **Zero `float`**, **ISR siêu ngắn**, xóa cờ lỗi `OVR`/`MODF` trên SPI1 STM32, dùng phép trừ không dấu tránh tràn tick `uint32_t`.
+- **Level 1 — Host C99 Self-Test (`tests/host/test_core.c`):** Biên dịch 1 lệnh `gcc`, kiểm tra `ring_buffer`, `spi_proto`, `ble_cmd_parser`, `slave_handler`, `laundry_ctrl`.
+- **Level 2 — Dual-Console & Python HIL (`tests/hil/hil_test_runner.py`):** Chạy kịch bản đầy đủ qua Simplicity Connect + 3 nút nhấn vật lý + 6 lệnh `TEST` + rút/cắm dây `MISO`.

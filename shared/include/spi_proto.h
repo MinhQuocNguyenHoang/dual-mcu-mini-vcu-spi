@@ -6,8 +6,7 @@
 #include <stdint.h>
 
 #ifdef __cplusplus
-extern "C"
-{
+extern "C" {
 #endif
 
 /* SPI binary frame format: [SOF][VER_TYPE][SEQ][CMD][LEN][PAYLOAD...][CRC_HI][CRC_LO] */
@@ -23,13 +22,6 @@ extern "C"
 #define SPI_PROTO_FIXED_READ_LEN   (16U)  /* Fixed transfer length for Read phase */
 #define SPI_PROTO_PING_MAGIC       (0x55U)
 
-/* Bit positions for the flags byte inside CMD_GET_STAT response */
-#define SPI_STAT_FLAG_ALERT        (1U << 0)
-#define SPI_STAT_FLAG_LED_ON       (1U << 1)
-#define SPI_STAT_FLAG_MODE_SHIFT   (2U)
-#define SPI_STAT_FLAG_MODE_MASK    (0x03U)
-#define SPI_STAT_FLAG_SENSOR_OK    (1U << 4)
-
 /* Lower 4 bits of VER_TYPE */
 typedef enum {
     SPI_FRAME_REQ  = 0x01U,
@@ -37,14 +29,15 @@ typedef enum {
     SPI_FRAME_NACK = 0x03U
 } spi_frame_type_t;
 
+/* Smart Shared Laundry V3.0 command opcodes */
 typedef enum {
-    CMD_PING        = 0x01U,
-    CMD_READ_SENSOR = 0x02U,
-    CMD_SET_THRESH  = 0x03U,
-    CMD_STEP_THRESH = 0x04U,
-    CMD_SET_LED     = 0x05U,
-    CMD_SET_RATE    = 0x06U,
-    CMD_GET_STAT    = 0x07U
+    CMD_PING     = 0x01U,
+    CMD_GET_STAT = 0x02U,
+    CMD_BOOK     = 0x03U,
+    CMD_CANCEL   = 0x04U,
+    CMD_START    = 0x05U,
+    CMD_EXTEND   = 0x06U,
+    CMD_RESET    = 0x07U
 } spi_cmd_t;
 
 typedef enum {
@@ -54,15 +47,17 @@ typedef enum {
     SPI_NACK_UNKNOWN_CMD     = 0x03U,
     SPI_NACK_INVALID_LEN     = 0x04U,
     SPI_NACK_OUT_OF_RANGE    = 0x05U,
-    SPI_NACK_BUSY            = 0x06U,
-    SPI_NACK_EXEC_FAILED     = 0x07U
+    SPI_NACK_BUSY            = 0x06U, /* Target washing machine is not available */
+    SPI_NACK_EXEC_FAILED     = 0x07U  /* Invalid state transition for this command */
 } spi_nack_err_t;
 
+/* Per-machine FSM state reported over SPI */
 typedef enum {
-    SPI_LED_MODE_OFF  = 0U,
-    SPI_LED_MODE_ON   = 1U,
-    SPI_LED_MODE_AUTO = 2U
-} spi_led_mode_t;
+    LAUNDRY_ST_IDLE    = 0U,
+    LAUNDRY_ST_BOOKED  = 1U,
+    LAUNDRY_ST_WASHING = 2U,
+    LAUNDRY_ST_DONE    = 3U
+} spi_laundry_state_t;
 
 typedef enum {
     PROTO_PARSE_IN_PROGRESS = 0,
@@ -98,17 +93,17 @@ typedef struct {
     spi_frame_t        frame;
     uint8_t            payload_idx;
     uint16_t           rx_crc;
-    uint16_t           calc_crc; /* Running CRC computed as bytes arrive */
+    uint16_t           calc_crc; /* Running CRC updated as bytes arrive */
 } spi_parser_t;
 
-    uint16_t spi_proto_crc16(const uint8_t *buf, size_t len);
-    size_t spi_proto_encode(const spi_frame_t *frame, uint8_t *out_buf, size_t out_cap);
-    void spi_parser_init(spi_parser_t *parser);
-    void spi_parser_reset(spi_parser_t *parser);
-    spi_parse_result_t spi_parser_feed_byte(spi_parser_t *parser, uint8_t byte, spi_frame_t *out_frame);
-    const char *spi_cmd_str(spi_cmd_t cmd);
-    const char *spi_nack_err_str(spi_nack_err_t err);
-const char        *spi_led_mode_str(uint8_t mode);
+uint16_t           spi_proto_crc16(const uint8_t *buf, size_t len);
+size_t             spi_proto_encode(const spi_frame_t *frame, uint8_t *out_buf, size_t out_cap);
+void               spi_parser_init(spi_parser_t *parser);
+void               spi_parser_reset(spi_parser_t *parser);
+spi_parse_result_t spi_parser_feed_byte(spi_parser_t *parser, uint8_t byte, spi_frame_t *out_frame);
+const char        *spi_cmd_str(spi_cmd_t cmd);
+const char        *spi_nack_err_str(spi_nack_err_t err);
+const char        *spi_laundry_state_str(uint8_t st);
 
 #ifdef __cplusplus
 }

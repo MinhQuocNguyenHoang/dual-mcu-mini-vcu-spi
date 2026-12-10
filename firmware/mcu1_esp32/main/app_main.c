@@ -111,7 +111,7 @@ static void app_master_task_entry(void *param)
 void app_main(void)
 {
     esp32_console_init();
-    hal_console_log("[0ms][SYS] Booting Dual-MCU Smart Env Node (MCU1 - ESP32)...");
+    hal_console_log("[0ms][SYS] Booting Dual-MCU Smart Shared Laundry (MCU1 - ESP32)...");
 
     if (master_session_init(&s_master_ctx) != MASTER_OK) {
         hal_console_log("[0ms][ERROR] master_session_init failed");
